@@ -16,6 +16,9 @@
     color: white;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .tapex-block-title {
@@ -45,7 +48,7 @@
 
 .tapex-block-number {
     display: inline-block;
-    width: 48px;
+    min-width: 48px;
     background-color: #333;
     border: 1px solid #fff;
     color: #fff;
@@ -119,6 +122,13 @@
     display: inline-block;
 }
 
+.tapex-field-separator {
+    border: 0;
+    border-top: 2px solid var(--semantic-color, #888);
+    margin: 8px 0;
+    opacity: 0.7;
+}
+
 .tapex-data-toggle {
     margin-top: 0.5em;
 }
@@ -137,45 +147,58 @@
     display: block;
 }
 
-.tapex-block-10 .tapex-block-header {
-    background-color: #990000;
+/* BLOCK COLORS */
+
+.tapex-block-standard-speed-data .tapex-block-header {
+    --block-color: #990000;
+    background-color: var(--block-color);
 }
 
-.tapex-block-11 .tapex-block-header {
-    background-color: #B03030;
+.tapex-block-turbo-speed-data .tapex-block-header {
+    --block-color: #B03030;
+    background-color: var(--block-color);
 }
 
-.tapex-block-13 .tapex-block-header,
-.tapex-block-20 .tapex-block-header,
-.tapex-block-30 .tapex-block-header {
-    background-color: #555555;
+.tapex-block-pulse-sequence .tapex-block-header,
+.tapex-block-pause-or-stop .tapex-block-header,
+.tapex-block-text-description .tapex-block-header {
+    --block-color: #555555;
+    background-color: var(--block-color);
 }
 
-.tapex-block-32 .tapex-block-header {
-    background-color: #aa8800;
+.tapex-block-archive-info .tapex-block-header {
+    --block-color: #aa8800;
+    background-color: var(--block-color);
 }
 
-.tapex-block-35 .tapex-block-header {
-    background-color: #000000;
+.tapex-block-custom-info .tapex-block-header {
+    --block-color: #000000;
+    background-color: var(--block-color);
 }
 
-.tapex-block-4b .tapex-block-header {
-    background-color: #5455ed;
+.tapex-block-kansas-city-standard .tapex-block-header {
+    --block-color: #5455ed;
+    background-color: var(--block-color);
 }
 
-.tapex-block-tap-header .tapex-block-header {
-    background-color: #7A5A00;
-}
-
-.tapex-block-tap-data .tapex-block-header {
-    background-color: #3F6B3F;
-}
-
-.tapex-block-cas-header .tapex-block-header {
-    background-color: #6C5B9E;
+.tapex-block-tap-block .tapex-block-header {
+    --block-color: #3F6B3F;
+    background-color: var(--block-color);
 }
 
 .tapex-block-cas-block .tapex-block-header {
-    background-color: #4F8A8B;
+    --block-color: #4169A1;
+    background-color: var(--block-color);
 }
 
+.semantic-header {
+    --semantic-color: #A060D0;
+}
+
+.semantic-header .tapex-block-header {    background: linear-gradient(
+        to right,
+        var(--block-color) 0%,
+        var(--block-color) 25%,
+        var(--semantic-color) 100%
+    );
+}

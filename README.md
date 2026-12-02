@@ -1,10 +1,12 @@
 # TapeX
 
+# TapeX
+
 TapeX is a lightweight JavaScript library for reading and analysing retro-computer tape image files directly in the browser. It's written in vanilla JavaScript and has no external dependencies.
 
-It currently supports CAS, TAP and TZX files, providing a common block-based representation while preserving format-specific information. TapeX can also identify some of the semantic content stored in tape blocks, including MSX and ZX Spectrum headers.
+It currently supports CAS, TAP and TZX files, providing a common block-based representation while preserving format-specific information. TapeX can also identify and decode semantic information stored in tape blocks, including MSX, ZX Spectrum and Amstrad CPC headers.
 
-An optional visual extension, **TapeX Viewers**, provides ready-to-use HTML visualisation of the blocks parsed by TapeX.
+An optional visual extension, **TapeX Viewers**, provides ready-to-use HTML visualisation of the blocks parsed by TapeX, with support for custom data viewers.
 
 ## Features
 
@@ -12,10 +14,12 @@ An optional visual extension, **TapeX Viewers**, provides ready-to-use HTML visu
 * Works directly with `ArrayBuffer` and `Uint8Array` data.
 * Automatic detection of CAS, TAP and TZX tape images.
 * Common block-based representation across supported formats.
-* Access to both physical block information and recognised semantic content.
-* Recognition of MSX and ZX Spectrum tape headers.
-* Filename extraction from recognised MSX and ZX Spectrum headers.
+* Access to both physical block information and decoded semantic content.
+* Recognition and decoding of MSX, ZX Spectrum and Amstrad CPC tape headers.
+* Extraction of filenames and format-specific metadata from recognised headers.
+* Semantic decoding of selected data blocks, including MSX binary addresses and ZX Spectrum checksums.
 * Optional **TapeX Viewers** extension for visualising tape contents in the browser.
+* Support for custom data viewers in **TapeX Viewers**.
 * Entirely client-side: tape images never need to leave the user's browser.
 
 ## Supported tape formats
@@ -29,18 +33,9 @@ MSX CAS images are parsed into headers and data blocks. TapeX currently recognis
 * Binary files
 * Unknown/custom data
 
-For recognised MSX headers, the original six-character filename is preserved.
-
 ### TAP
 
-ZX Spectrum TAP images are parsed into header and data blocks. Recognised headers are semantically identified as:
-
-* BASIC programs
-* Numeric arrays
-* Character arrays
-* Code
-
-Associated filenames and header parameters are also preserved.
+ZX Spectrum TAP images are parsed into header and data blocks.
 
 ### TZX
 
@@ -58,6 +53,20 @@ TapeX currently supports the following TZX block types:
 |`0x4B`|Kansas City Standard|
 
 TapeX preserves the TZX block ID and the format-specific fields associated with each supported block.
+
+## Semantic decoding
+
+In addition to parsing the physical structure of tape images, TapeX can recognise and decode semantic information stored in certain tape blocks.
+
+Currently supported semantic decoding includes:
+
+* **MSX:** file headers (ASCII, BASIC, Binary and RSC), filename extraction, and loading, ending and execution addresses for binary blocks.
+* **ZX Spectrum:** file headers (BASIC programs, numeric arrays, character arrays and code), including filenames and associated parameters, and checksum validation for both header and data blocks.
+* **Amstrad CPC:** partial decoding of file headers and their associated metadata.
+
+Recognised semantic block types are identified through the `decodedType` property. Additional decoded information is stored in properties prefixed with `semantic-`.
+
+Physical block information is preserved independently of semantic decoding.
 
 ## Usage
 
@@ -90,6 +99,16 @@ Creates and parses a tape image.
 
 `data` can be an `ArrayBuffer` or a `Uint8Array`.
 
+### `getBlocks()`
+
+Returns the array of parsed tape blocks.
+
+Each block contains its physical type and format-specific information. When TapeX recognises the semantic meaning of a block, its type is identified through `decodedType`, and additional decoded information is stored in properties prefixed with `semantic-`.
+
+### `getData(offset, size)`
+
+Returns a view of `size` bytes from the original tape image starting at `offset`.
+
 ### `getFormat()`
 
 Returns the detected tape image format:
@@ -98,25 +117,21 @@ Returns the detected tape image format:
 * `"tap"`
 * `"tzx"`
 
+### `getHeader()`
+
+Returns the TZX file header. For CAS and TAP images, returns an empty `Uint8Array`.
+
 ### `getVersion()`
 
 Returns the TZX format version.
 
 Returns `null` for CAS and TAP images.
 
-### `getBlocks()`
+### `isDataBlock(block)`
 
-Returns the array of parsed tape blocks.
+Returns `true` if the given block is a physical data block, regardless of its semantic interpretation.
 
-Each block contains its physical type and format-specific information. When TapeX recognises the semantic meaning of a block, this information is provided separately through `decodedType`.
-
-### `getData(offset, size)`
-
-Returns a view of `size` bytes from the original tape image starting at `offset`.
-
-### `getHeader()`
-
-Returns the TZX file header. For CAS and TAP images, returns an empty `Uint8Array`.
+All CAS and TAP blocks are considered data blocks. For TZX files, the result depends on the block ID.
 
 ## TapeX Viewers
 
@@ -127,7 +142,7 @@ Returns the TZX file header. For CAS and TAP images, returns an empty `Uint8Arra
 <script src="tapex-readers.js"></script>
 <script src="tapex.js"></script>
 <script src="tapex-viewers/tapex-viewers.js"></script>
- ```
+```
 
 Create a viewer for a persistent container:
 
@@ -145,7 +160,9 @@ Then render the blocks returned by TapeX:
 viewers.render(tape.getBlocks());
 ```
 
-Each block is initially displayed in a compact form and can be expanded to show its detailed information. Data fields provide a preview of their contents that can be toggled between preview and full views.
+Each block is initially displayed in a compact form and can be expanded to show its detailed information. Data fields provide a hexadecimal preview of their contents that can be toggled between preview and full views.
+
+Applications can optionally provide a custom data viewer to replace the basic built-in hexadecimal viewer.
 
 A viewer instance should normally be created once for its container and reused when loading different tape images.
 
@@ -157,19 +174,52 @@ The demo allows local CAS, TAP and TZX/TSX files to be opened and inspected dire
 
 ## TapeX Viewers API
 
-### `TapeXblockViewers(container)`
+### `TapeXblockViewers(container, dataViewer)`
 
 Creates a TapeX Viewers instance associated with a DOM container.
+
+* `container`: DOM element where tape blocks will be rendered.
+* `dataViewer` (optional): custom function used to display the contents of data blocks. If omitted, the built-in hexadecimal viewer is used.
 
 ### `render(blocks)`
 
 Renders an array of TapeX blocks in the associated container.
 
-### `setPreviewSize(size)`
+### `destroy()`
 
-Sets the maximum number of data bytes displayed in the collapsed preview.
+Releases the viewer instance, removes its event handlers and clears the associated container.
 
-The default preview size is `64` bytes.
+### Custom data viewers
+
+Applications can provide a custom data viewer as the second argument to `TapeXblockViewers()`.
+
+The function receives two arguments:
+
+* `element`: DOM element where the data viewer should render its contents.
+* `data`: `Uint8Array` containing the block data.
+
+The custom viewer is called once for each block containing data, after the corresponding DOM elements have been created.
+
+```javascript
+function customDataViewer(element, data) {
+    element.textContent = `${data.length} bytes`;
+
+    return function cleanup() {
+        // Release resources associated with this viewer
+    };
+}
+
+const viewers = TapeXblockViewers(
+    document.getElementById("TapeX"),
+    customDataViewer
+);
+
+viewers.render(tape.getBlocks());
+```
+
+The cleanup function is optional. If returned, TapeX Viewers calls it before rendering a new set of blocks and when the viewer instance is destroyed.
+
+Custom data viewers replace the built-in hexadecimal data viewer, while TapeX Viewers continues to manage the surrounding block representation, including physical and semantic metadata.
 
 ### Custom controls
 
@@ -192,10 +242,14 @@ TapeX will continue to evolve incrementally, with priority given to compatibilit
 Planned areas of development include:
 
 * Support for additional TZX/TSX block types.
-* Improved semantic recognition of tape contents.
+* Extended semantic decoding of MSX, ZX Spectrum and Amstrad CPC tape contents.
 * Support for additional retro-computer tape formats.
 
 The roadmap is intentionally flexible. Features and release order may change as new formats, tape images and edge cases are encountered.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for the version history.
 
 ## License
 

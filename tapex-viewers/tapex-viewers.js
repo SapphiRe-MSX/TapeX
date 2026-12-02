@@ -1,7 +1,9 @@
-function TapeXblockViewers(container) {
+function TapeXblockViewers(container, dataViewer) {
 
+    dataViewer = dataViewer || defaultDataViewer;
     var previewSize = 64;
     var blockViewers = {};
+    var viewerCleanups = [];
 
     initBlockViewers();
     blockBindings();
@@ -9,11 +11,6 @@ function TapeXblockViewers(container) {
     /***********/
     /* HELPERS */
     /***********/
-
-    function hex(value, digits) {
-        digits = digits || 0;
-        return "0x" + value.toString(16).padStart(digits, "0").toUpperCase();
-    }
 
     function escapeHtml(text) {
         return text
@@ -102,48 +99,24 @@ function TapeXblockViewers(container) {
 
         // CAS Header Block
         blockViewers["cas-header"] = function(block) {
-            return dataField(block.data);
+            var html = '';
+            html += fieldToHtml('Pilot byte', hex(block.pilot,2));
+            html += fieldToHtml('Filename', escapeHtml(block.filename));
+            return html;
         };
 
-        // CAS Data Block
+       // CAS Block
         blockViewers["cas-block"] = function(block) {
-            var html = '';
-            if (block.start !== undefined) {
-                html += fieldToHtml("Start", hex(block.start, 4));
-                html += fieldToHtml("End", hex(block.end, 4));
-                html += fieldToHtml("Exec", hex(block.exec, 4));
-            }
-            html += dataField(block.data);
-            return html;
+            return '';
         };
 
         /* TAP BLOCK VIEWERS */
 
-        // TAP Header Block
-        var tapHeaderTypeNames = {
-            0: "Program",
-            1: "Number array",
-            2: "Character array",
-            3: "Code"
-        };
-
-        blockViewers["tap-header"] = function(block) {
+        // TAP Block
+        blockViewers["tap-block"] = function(block) {
             var html = '';
-            html += fieldToHtml('Type', tapHeaderTypeNames[block.headerType] || "Unknown");
-            html += fieldToHtml('Filename', escapeHtml(block.filename));
-            html += fieldToHtml('Data length', `${block.dataLength} bytes`);
-            html += fieldToHtml('Parameter 1', block.parameter1);
-            html += fieldToHtml('Parameter 2', block.parameter2);
-            html += fieldToHtml('Checksum', hex(block.checksum, 2));
-            return html;
-        };
-
-        // TAP Data Block
-        blockViewers["tap-data"] = function(block) {
-            var html = '';
-            html += fieldToHtml('Data length', `${block.data.length} bytes`);
-            html += dataField(block.data);
-            html += fieldToHtml('Checksum', hex(block.checksum, 2));
+            html += fieldToHtml('Block length', `${block.length} bytes`);
+            html += fieldToHtml('Data length', `${block.length - 2} bytes`)
             return html;
         };
 
@@ -154,7 +127,6 @@ function TapeXblockViewers(container) {
             var html = '';
             html += fieldToHtml('Pause', `${block.pause} ms`);
             html += fieldToHtml('Data length', `${block.length} bytes`);
-            html += dataField(block.data);
             return html;
         };
 
@@ -170,7 +142,6 @@ function TapeXblockViewers(container) {
             html += fieldToHtml('Used bits', block.usedBits);
             html += fieldToHtml('Pause', `${block.pause} ms`);
             html += fieldToHtml('Data length', `${block.length} bytes`);
-            html += dataField(block.data);
             return html;
         };
 
@@ -224,6 +195,7 @@ function TapeXblockViewers(container) {
         // 0x4B Kansas City Standard
         blockViewers["kansas-city-standard"] = function(block) {
             var html = '';
+            html += fieldToHtml('Block length', `${block.length} bytes`);
             html += fieldToHtml('Pause', `${block.pause} ms`);
             html += fieldToHtml('Pilot pulse', `${block.pilotPulse} T-states`);
             html += fieldToHtml('Pilot pulses', block.pilotPulses);
@@ -231,43 +203,60 @@ function TapeXblockViewers(container) {
             html += fieldToHtml('One pulse', `${block.onePulse} T-states`);
             html += fieldToHtml('Bit config', hex(block.bitConfig, 2));
             html += fieldToHtml('Byte config', hex(block.byteConfig, 2));
-            html += fieldToHtml('Data length', `${block.data.length} bytes`);
-            html += dataField(block.data);
+            html += fieldToHtml('Data length', `${block.length - 12} bytes`);
             return html;
         };
     }
 
+    function handleBlockClick(e) {
+        var control = e.target.closest(".tapex-block-controls > *");
+        if (control) { return; }
+
+        var header = e.target.closest(".tapex-block-header");
+
+        if (header) { header.closest(".tapex-block").classList.toggle("open"); }
+    }
+
+    function handleDataToggleClick(e) {
+        var toggle = e.target.closest(".tapex-data-toggle");
+
+        if (toggle) {
+            var field = toggle.closest(".tapex-data-field");
+            field.classList.toggle("tapex-data-expanded");
+            toggle.textContent =
+                field.classList.contains("tapex-data-expanded")
+                    ? "Preview"
+                    : "Show all";
+        }
+    }
+
     function blockBindings() {
-        /* OPEN / CLOSE BLOCK */
-        container.addEventListener("click", function(e) {
-            var control = e.target.closest(".tapex-block-controls > *");
-            if (control) { return; }
-
-            var header = e.target.closest(".tapex-block-header");
-
-            if (header) {
-                header.closest(".tapex-block").classList.toggle("open");
-            }
-        });
-
-        /* TOGGLE DATA PREVIEW / FULL */
-        container.addEventListener("click", function(e) {
-            var toggle = e.target.closest(".tapex-data-toggle");
-
-            if (toggle) {
-                var field = toggle.closest(".tapex-data-field");
-                field.classList.toggle("tapex-data-expanded");
-                toggle.textContent =
-                    field.classList.contains("tapex-data-expanded")
-                        ? "Preview"
-                        : "Show all";
-            }
-        });
+        container.addEventListener("click", handleBlockClick);
+        container.addEventListener("click", handleDataToggleClick);
     }
 
     /***********/
     /* RENDERS */
     /***********/
+
+
+    function defaultDataViewer(element, data) {
+        var button = "";
+
+        if (data.length > previewSize) {
+            button = '<button class="tapex-data-toggle">Show all</button>';
+        }
+
+        element.innerHTML = `
+            <div class="tapex-field tapex-data-field">
+                <div class="tapex-field-label">
+                    <span class="tapex-field-name">Data:</span>
+                    ${button}
+                </div>
+                ${dataPreview(data)}
+            </div>
+        `;
+    }
 
     function dataPreview(data) {
         var previewLength = Math.min(data.length, previewSize);
@@ -290,26 +279,22 @@ function TapeXblockViewers(container) {
         `;
     }
 
-    function dataField(data) {
-        var button = "";
-
-        if (data.length > previewSize) {
-            button = '<button class="tapex-data-toggle">Show all</button>';
-        }
-
-        return `
-            <div class="tapex-field tapex-data-field">
-                <div class="tapex-field-label">
-                    <span class="tapex-field-name">Data:</span>
-                    ${button}
-                </div>
-                ${dataPreview(data)}
-            </div>
-        `;
-    }
-
     function fieldToHtml(name, content) {
         return '<div class="tapex-field"><span class="tapex-field-name">' + name + ':</span> ' + content + '</div>';
+    }
+
+    function semanticFieldsToHtml(block) {
+        var html = "";
+        var keyPrefix = "semantic-";
+        Object.keys(block).forEach(function(key) {
+            if (key.startsWith(keyPrefix)) {
+                html += fieldToHtml(
+                    key.substring(keyPrefix.length),
+                    block[key]
+                );
+            }
+        });
+        return html;
     }
 
     function blockToHtml(block, blockNumber) {
@@ -319,10 +304,11 @@ function TapeXblockViewers(container) {
             throw new Error("TapeX Viewers unsupported block type: " + block.type);
         }
 
-        var blockClass = "tapex-block-" +
-            (block.id !== undefined
-                ? block.id.toString(16).padStart(2, "0").toLowerCase()
-                : block.type);
+        var semanticClass = "";
+        if (block.decodedType && block.decodedType.includes("header")) {
+            semanticClass = " semantic-header";
+        }
+        var blockClass = "tapex-block-" + block.type + semanticClass;
 
         var html = '<div class="tapex-block ' + blockClass +'">';
 
@@ -335,12 +321,18 @@ function TapeXblockViewers(container) {
         html += ' · ' + block.size + ' bytes';
         html += '</span>';
         html += `<span class="tapex-block-decoded-type">${(block.decodedType !== undefined)?block.decodedType:""}</span>`;
-        html += `<span class="tapex-block-decoded-type">${(block.filename !== undefined)?"Filename: <code>"+escapeHtml(block.filename)+"</code>":""}</span>`;
         html += `<span class="tapex-block-controls" data-block="${(blockNumber - 1)}"></span>`;
         html += '</div>';
 
         html += '<div class="tapex-block-body">';
         html += viewer(block);
+        var semanticHtml = '';
+        semanticHtml += semanticFieldsToHtml(block);
+        if (semanticHtml) {
+            html += '<hr class="tapex-field-separator">';
+            html += semanticHtml;
+        }
+        if (block.data !== undefined) { html += '<div class="tapex-data-container"></div>'; }
         html += '</div>';
 
         html += '</div>';
@@ -352,21 +344,46 @@ function TapeXblockViewers(container) {
     /* PUBLIC API */
     /**************/
 
+    function cleanupViewers() {
+        viewerCleanups.forEach(function(cleanup) { cleanup(); });
+        viewerCleanups = [];
+    }
+
     function render(blocks) {
+        cleanupViewers();
+
         var html = "";
         blocks.forEach(function(block, index) {
             html += blockToHtml(block, index + 1);
         });
         container.innerHTML = html;
+
+        var elements = container.querySelectorAll(".tapex-block");
+
+        elements.forEach(function(element, index) {
+            var block = blocks[index];
+
+            if (block.data !== undefined) {
+                var dataContainer = element.querySelector(".tapex-data-container");
+                var cleanup = dataViewer(dataContainer, block.data);
+
+                if (typeof cleanup === "function") {
+                    viewerCleanups.push(cleanup);
+                }
+            }
+        });
     }
 
-    function setPreviewSize(size) {
-        previewSize = size;
+    function destroy() {
+        cleanupViewers();
+        container.removeEventListener("click", handleBlockClick);
+        container.removeEventListener("click", handleDataToggleClick);
+        container.innerHTML = "";
     }
 
     return {
-        render: render,
-        setPreviewSize: setPreviewSize
+        destroy: destroy,
+        render: render
     };
 
 }
