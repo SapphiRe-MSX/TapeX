@@ -1,7 +1,5 @@
 # TapeX
 
-# TapeX
-
 TapeX is a lightweight JavaScript library for reading and analysing retro-computer tape image files directly in the browser. It's written in vanilla JavaScript and has no external dependencies.
 
 It currently supports CAS, TAP and TZX files, providing a common block-based representation while preserving format-specific information. TapeX can also identify and decode semantic information stored in tape blocks, including MSX, ZX Spectrum and Amstrad CPC headers.
@@ -170,7 +168,15 @@ A viewer instance should normally be created once for its container and reused w
 
 A browser-based demo of TapeX Viewers is included in the `tapex-viewers/demo` directory.
 
+[Live TapeX Viewers demo](https://sapphire-msx.github.io/TapeX/tapex-viewers/demo/)
+
 The demo allows local CAS, TAP and TZX/TSX files to be opened and inspected directly in the browser. Tape images are processed entirely client-side and are never uploaded to a server.
+
+Don't have a tape image to try? You can find some here:
+
+* [MSX CAS files](https://download.file-hunter.com/Games/MSX1/CAS/)
+* [MSX TSX files](https://tsx.eslamejor.com/)
+* [ZX Spectrum TAP/TZX files](https://github.com/retrobrews/zxspectrum-games)
 
 ## TapeX Viewers API
 
